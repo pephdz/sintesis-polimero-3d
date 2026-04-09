@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualización Química 3D: Monómero y Polímero</title>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #fff4dc; color: #eee; }
+        #wrapper { display: flex; width: 100vw; height: 100vh; flex-direction: column; }
+        
+        .header { text-align: center; padding: 15px 0; background-color: #fff4dc; z-index: 100; border-bottom: 2px solid #0f3460; }
+        .header h1 { margin: 0; font-size: 22px; color: #e94560; text-shadow: 1px 1px 5px rgba(0,0,0,0.5); }
+        .header p { margin: 5px 0 0; font-size: 14px; color: #a2a2bd; }
+
+        /* Contenedor del Logo (Esquina superior izquierda) */
+        #logo-container {
+            position: absolute;
+            top: 10px;
+            left: 20px;
+            display: flex;
+            align-items: center;
+            height: 40px;
+        }
+        #logo-container img {
+            max-height: 250%;
+            border-radius: 4px;
+            /* ola a todoz los acesores de tecnology */
+            /* filter: invert(1); */
+        }
+        
+        /* Contenedores de las escenas 3D */
+
+
+        .scene-container { flex: 1; position: relative; display: flex; }
+        .scene { flex: 1; height: 100%; position: relative; border-right: 2px solid #0f3460; box-sizing: border-box; }
+        .scene:last-child { border-right: none; }
+        
+        .scene-label { position: absolute; top: 15px; left: 15px; background: #ff6460; color: white; padding: 8px 15px; border-radius: 6px; border: 1px solid #e94560; font-size: 14px; z-index: 10; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        
+        /* Estilos para las etiquetas de los elementos químicos */
+        .atom-label {
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            font-weight: bold;
+            font-size: 16px;
+            pointer-events: none;
+            text-shadow: 2px 2px 4px rgba(0,0,0,1);
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+
+        /* Controles de instrucción */
+        #controls-info { position: absolute; bottom: 20px; left: 20px; background: rgba(0,0,0,0.7); color: #ccc; padding: 12px; border-radius: 6px; font-size: 13px; z-index: 1000; border: 1px solid #333; line-height: 1.5; }
+        #controls-info strong { color: #e94560; font-size: 14px;}
+
+        /* Marco de Datos Personales (Inferior derecho) */
+        #personal-data { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.7); color: #ccc; padding: 12px; border-radius: 6px; font-size: 13px; z-index: 1000; border: 1px solid #333; line-height: 1.5; box-shadow: 0 4px 6px rgba(0,0,0,0.4); text-align: right; }
+        #personal-data strong { color: #e94560; font-size: 14px; display: block; margin-bottom: 4px; }
+        #personal-data span { color: #fff; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+    <div id="wrapper">
+        <div class="header">
+            <div id="logo-container">
+                <img src="https://prepason.sonora.edu.mx/img/logos/prepa_en_linea.png" alt="Logo Institucional" id="logo-img">
+            </div>
+
+            <h1>SÍNTESIS QUÍMICA 3D</h1>
+            <p>Visualización del Monómero (Acrilato de Sodio) y el Polímero (Poliacrilato de Sodio)</p>
+        </div>
+
+        <div class="scene-container">
+            <div id="monomer-scene" class="scene">
+                <div class="scene-label">1. Monómero: Acrilato de Sodio</div>
+                <div id="controls-info">
+                    <strong>Controles del Ratón:</strong><br>
+                    • Clic Izquierdo: Rotar molécula<br>
+                    • Clic Derecho: Mover (Panorámica)<br>
+                    • Rueda: Acercar / Alejar
+                </div>
+            </div>
+            <div id="polymer-scene" class="scene">
+                <div class="scene-label">2. Polímero: Poliacrilato de Sodio (Cadena)</div>
+
+                <div id="personal-data">
+                    <strong>Héctor J. Pacheco Hernández</strong>
+                    Grupo: <span>M15C1G68-040</span><br>
+                    A.V.: <span>Rufina Del Carmen Martínez López</span><br>
+                    Fecha: <span>29 de marzo del 2026</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        let monomerScene, monomerCamera, monomerRenderer, monomerControls, monomerLabelRenderer;
+        let polymerScene, polymerCamera, polymerRenderer, polymerControls, polymerLabelRenderer;
+
+        const ATOM_SIZE = 0.45;
+        const BOND_RADIUS = 0.08;
+        const BOND_COLOR = 0xaaaaaa;
+        
+        // Colores estándar para química
+        const COLORS = {
+            C: 0xc92490, // Gris oscuro (Carbono)
+            H: 0x64cc17, // Blanco (Hidrógeno)
+            O: 0xff6460, // Rojo (Oxígeno)
+            Na: 0x1976d2  // Azul (Sodio)
+        };
+
+        // --- Funciones de Construcción ---
+
+        function createAtom(scene, element, color, x, y, z) {
+            const geometry = new THREE.SphereGeometry(element === 'H' ? ATOM_SIZE * 0.7 : ATOM_SIZE, 32, 32);
+            const material = new THREE.MeshPhongMaterial({ color: color, shininess: 90 });
+            const sphere = new THREE.Mesh(geometry, material);
+            sphere.position.set(x, y, z);
+            
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'atom-label';
+            labelDiv.textContent = element;
+            const label = new THREE.CSS2DObject(labelDiv);
+            label.position.set(0, 0, 0); 
+            sphere.add(label);
+            
+            scene.add(sphere);
+            return sphere;
+        }
+
+        function createBond(scene, atom1, atom2, color = BOND_COLOR) {
+            const start = atom1.position.clone();
+            const end = atom2.position.clone();
+            const distance = start.distanceTo(end);
+            const direction = new THREE.Vector3().subVectors(end, start).normalize();
+            
+            const geometry = new THREE.CylinderGeometry(BOND_RADIUS, BOND_RADIUS, distance, 16);
+            const material = new THREE.MeshPhongMaterial({ color: color });
+            const cylinder = new THREE.Mesh(geometry, material);
+            
+            const midpoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+            cylinder.position.copy(midpoint);
+            cylinder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+            
+            scene.add(cylinder);
+        }
+
+        // NUEVA FUNCIÓN: Enlace Doble Visible
+        function createDoubleBond(scene, atom1, atom2, color = BOND_COLOR) {
+            const start = atom1.position.clone();
+            const end = atom2.position.clone();
+            const distance = start.distanceTo(end);
+            const direction = new THREE.Vector3().subVectors(end, start).normalize();
+
+            // Calcular un vector perpendicular para separar los dos cilindros
+            let up = new THREE.Vector3(0, 1, 0);
+            if (Math.abs(direction.y) > 0.9) up.set(1, 0, 0); // Evitar paralelismo nulo
+            const right = new THREE.Vector3().crossVectors(direction, up).normalize();
+            
+            // Distancia de separación entre los dos enlaces
+            const offset = right.multiplyScalar(BOND_RADIUS * 1.8);
+
+            const geometry = new THREE.CylinderGeometry(BOND_RADIUS * 0.8, BOND_RADIUS * 0.8, distance, 16);
+            const material = new THREE.MeshPhongMaterial({ color: color });
+
+            // Cilindro 1
+            const cylinder1 = new THREE.Mesh(geometry, material);
+            const mid1 = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5).add(offset);
+            cylinder1.position.copy(mid1);
+            cylinder1.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+
+            // Cilindro 2
+            const cylinder2 = new THREE.Mesh(geometry, material);
+            const mid2 = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5).sub(offset);
+            cylinder2.position.copy(mid2);
+            cylinder2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+
+            scene.add(cylinder1);
+            scene.add(cylinder2);
+        }
+
+        // --- Configuración de Escenas ---
+
+        function initScene(containerId) {
+            const container = document.getElementById(containerId);
+            const scene = new THREE.Scene();
+            
+            const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 1, 9);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            const labelRenderer = new THREE.CSS2DRenderer();
+            labelRenderer.setSize(container.clientWidth, container.clientHeight);
+            labelRenderer.domElement.style.position = 'absolute';
+            labelRenderer.domElement.style.top = '0px';
+            container.appendChild(labelRenderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, labelRenderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            const ambientLight = new THREE.AmbientLight(0xFFFFFF, 0.6);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xFFFFFF, 0.8);
+            directionalLight.position.set(5, 10, 7);
+            scene.add(directionalLight);
+
+            return { scene, camera, renderer, controls, labelRenderer };
+        }
+
+        // --- Moléculas ---
+
+        function buildMonomer(scene) {
+            const grupoMonomero = new THREE.Group();
+            scene.add(grupoMonomero);
+
+            // Carbonos
+            const c1 = createAtom(grupoMonomero, 'C', COLORS.C, -2, -0.5, 0); 
+            const c2 = createAtom(grupoMonomero, 'C', COLORS.C, -0.5, 0.5, 0); 
+            const c3 = createAtom(grupoMonomero, 'C', COLORS.C, 1, -0.3, 0); 
+            
+            // Hidrógenos
+            const h1 = createAtom(grupoMonomero, 'H', COLORS.H, -2.8, 0, 0.5); 
+            const h2 = createAtom(grupoMonomero, 'H', COLORS.H, -2.2, -1.5, -0.3); 
+            const h3 = createAtom(grupoMonomero, 'H', COLORS.H, -0.3, 1.5, -0.2); 
+            
+            // Oxígenos y Sodio
+            const o1 = createAtom(grupoMonomero, 'O', COLORS.O, 1.2, -1.5, 0); 
+            const o2 = createAtom(grupoMonomero, 'O', COLORS.O, 2.0, 0.4, 0);  
+            const na = createAtom(grupoMonomero, 'Na', COLORS.Na, 3.8, 0.5, 0); 
+
+            // Construir los enlaces (USANDO ENLACES DOBLES DONDE CORRESPONDE)
+            createDoubleBond(grupoMonomero, c1, c2); // Enlace doble C=C (Vinilo)
+            createBond(grupoMonomero, c2, c3);       // Enlace simple C-C
+            createBond(grupoMonomero, c1, h1);
+            createBond(grupoMonomero, c1, h2);
+            createBond(grupoMonomero, c2, h3);
+            createDoubleBond(grupoMonomero, c3, o1); // Enlace doble C=O (Carbonilo)
+            createBond(grupoMonomero, c3, o2);       // Enlace simple C-O-
+            
+            // Centrar modelo
+            grupoMonomero.position.x = -0.5;
+        }
+
+        function buildPolymerChain(scene) {
+            const chainGroup = new THREE.Group();
+            scene.add(chainGroup);
+
+            const unidades = 3;
+            const espaciadoX = 2.2;
+            let carbonosCadena = [];
+
+            // Crear las unidades del polímero
+            for (let i = 0; i < unidades; i++) {
+                const xBase = (i * espaciadoX) - 2.5; // Centrar un poco
+                const yBase = (i % 2 === 0) ? -0.5 : 0.5; // Zigzag de la cadena principal
+
+                // Cadena principal (Enlaces simples C-C porque se rompió el doble enlace)
+                const cCadena1 = createAtom(chainGroup, 'C', COLORS.C, xBase, yBase, 0); 
+                const cCadena2 = createAtom(chainGroup, 'C', COLORS.C, xBase + 1.1, yBase + (i % 2 === 0 ? 0.8 : -0.8), 0); 
+                carbonosCadena.push(cCadena1, cCadena2);
+
+                // Hidrógenos
+                createBond(chainGroup, cCadena1, createAtom(chainGroup, 'H', COLORS.H, xBase - 0.3, yBase - 0.9, 0.5));
+                createBond(chainGroup, cCadena1, createAtom(chainGroup, 'H', COLORS.H, xBase - 0.3, yBase + 0.5, -0.6));
+                createBond(chainGroup, cCadena2, createAtom(chainGroup, 'H', COLORS.H, xBase + 1.1, yBase + (i % 2 === 0 ? 1.7 : -1.7), -0.5));
+
+                // Grupo Carboxilato lateral
+                const yRama = yBase + (i % 2 === 0 ? -1.0 : 1.0);
+                const cRama = createAtom(chainGroup, 'C', COLORS.C, xBase + 1.5, yRama, 1.0); 
+                
+                const oRama1 = createAtom(chainGroup, 'O', COLORS.O, xBase + 1.0, yRama - 0.5, 1.8); 
+                const oRama2 = createAtom(chainGroup, 'O', COLORS.O, xBase + 2.4, yRama + 0.5, 1.2);  
+                const naRama = createAtom(chainGroup, 'Na', COLORS.Na, xBase + 3.5, yRama + 0.8, 1.5); 
+
+                // Enlaces internos de la unidad
+                createBond(chainGroup, cCadena1, cCadena2); // Simple C-C
+                createBond(chainGroup, cCadena2, cRama);    // Rama al carbono principal
+                createDoubleBond(chainGroup, cRama, oRama1); // Doble enlace C=O preservado en la rama
+                createBond(chainGroup, cRama, oRama2);      // Simple C-O-
+            }
+
+            // Conectar la cadena principal (columna vertebral del polímero)
+            for (let j = 0; j < carbonosCadena.length - 1; j++) {
+                createBond(chainGroup, carbonosCadena[j], carbonosCadena[j+1]);
+            }
+        }
+
+        // --- Renderizado y Eventos ---
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotación suave automática (opcional, le da vida)
+            monomerScene.rotation.y += 0.002;
+            polymerScene.rotation.y += 0.002;
+
+            monomerControls.update();
+            monomerRenderer.render(monomerScene, monomerCamera);
+            monomerLabelRenderer.render(monomerScene, monomerCamera);
+
+            polymerControls.update();
+            polymerRenderer.render(polymerScene, polymerCamera);
+            polymerLabelRenderer.render(polymerScene, polymerCamera);
+        }
+
+        function onWindowResize() {
+            const mContainer = document.getElementById('monomer-scene');
+            monomerCamera.aspect = mContainer.clientWidth / mContainer.clientHeight;
+            monomerCamera.updateProjectionMatrix();
+            monomerRenderer.setSize(mContainer.clientWidth, mContainer.clientHeight);
+            monomerLabelRenderer.setSize(mContainer.clientWidth, mContainer.clientHeight);
+
+            const pContainer = document.getElementById('polymer-scene');
+            polymerCamera.aspect = pContainer.clientWidth / pContainer.clientHeight;
+            polymerCamera.updateProjectionMatrix();
+            polymerRenderer.setSize(pContainer.clientWidth, pContainer.clientHeight);
+            polymerLabelRenderer.setSize(pContainer.clientWidth, pContainer.clientHeight);
+        }
+
+        window.onload = function() {
+            const obj1 = initScene('monomer-scene');
+            monomerScene = obj1.scene; monomerCamera = obj1.camera; monomerRenderer = obj1.renderer; monomerControls = obj1.controls; monomerLabelRenderer = obj1.labelRenderer;
+
+            const obj2 = initScene('polymer-scene');
+            polymerScene = obj2.scene; polymerCamera = obj2.camera; polymerRenderer = obj2.renderer; polymerControls = obj2.controls; polymerLabelRenderer = obj2.labelRenderer;
+
+            buildMonomer(monomerScene);
+            buildPolymerChain(polymerScene);
+
+            window.addEventListener('resize', onWindowResize, false);
+            animate();
+        };
+    </script>
+</body>
+</html>
